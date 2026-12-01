@@ -19,7 +19,7 @@ services:
       # Proxy installé sur la machine : http://127.0.0.1:PORT.
       # Proxy dans Docker (Nginx Proxy Manager, Traefik...) : retirer ce bloc, brancher "stats" sur le réseau
       # du proxy et viser http://<nom du conteneur>:8080.
-      - "127.0.0.1:${PORT:-8080}:8080"
+      - "${PORT:-8080}:8080"
     restart: unless-stopped
 
 volumes:
