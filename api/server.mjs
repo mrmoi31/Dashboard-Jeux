@@ -1,14 +1,17 @@
-// API statistiques multi-jeux, sans dépendance (Node 24 : node:http + node:sqlite).
+// Serveur statistiques multi-jeux, sans dépendance (Node 24 : node:http + node:sqlite).
+//   GET  /            tableau de bord (fichiers de WEB_DIR)
 //   POST /batch/      lots envoyés par un jeu : {"api_key", "batch":[{event, timestamp, properties}]}
 //                     la clé désigne le jeu (INGEST_KEYS="ubear:clé1,autrejeu:clé2")
 //   GET  /api/games   liste des jeux configurés                      } jeton = DASHBOARD_TOKEN
 //   GET  /api/stats   agrégats d'un jeu (?game=ubear&days=30)        }
 //   GET  /api/export  événements d'un jeu sur la période, en CSV     }
 import http from 'node:http';
+import path from 'node:path';
+import { readFile } from 'node:fs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const { INGEST_KEYS = '', DASHBOARD_TOKEN = '', DB_PATH = '/home/node/stats.db', PORT = '8080' } = process.env;
+const { INGEST_KEYS = '', DASHBOARD_TOKEN = '', DB_PATH = '/home/node/stats.db', PORT = '8080', WEB_DIR = '/web' } = process.env;
 
 // "jeu:clé" séparés par des virgules -> [[clé, jeu], ...]
 const KEYS = INGEST_KEYS.split(',').map((s) => s.trim()).filter(Boolean).map((pair) => {
@@ -171,6 +174,12 @@ function exportCsv(res, game, days) {
   res.end();
 }
 
+const FRONT = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+};
+
 const json = (res, code, body) => {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -213,6 +222,18 @@ const server = http.createServer((req, res) => {
       if (!res.headersSent) return json(res, 500, { error: 'db' });
       return res.end();
     }
+  }
+  // Front : liste fermée de fichiers (aucun chemin construit depuis l'URL), relus à chaque requête
+  const file = req.method === 'GET' && FRONT[url.pathname];
+  if (file) {
+    return readFile(path.join(WEB_DIR, file[0]), (err, data) => {
+      if (err) return json(res, 404, { error: 'not found' });
+      res.writeHead(200, {
+        'Content-Type': file[1], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+      });
+      res.end(data);
+    });
   }
   json(res, 404, { error: 'not found' });
 });

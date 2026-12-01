@@ -1,7 +1,8 @@
 # Statistiques des jeux : docker compose up -d (après avoir rempli .env, voir .env.example)
 services:
-  # Back : reçoit les lots des jeux, stocke dans SQLite, sert les statistiques. Aucune dépendance npm.
-  api:
+  # Un seul conteneur : reçoit les lots des jeux (/batch), sert les statistiques (/api) et le tableau de bord (/).
+  # SQLite dans un volume. Aucune dépendance npm. Le HTTPS et le domaine sont gérés par le reverse proxy du serveur.
+  stats:
     image: node:24-alpine
     command: ["node", "/app/server.mjs"]
     user: node
@@ -9,25 +10,16 @@ services:
       INGEST_KEYS: ${INGEST_KEYS:?INGEST_KEYS manquant dans .env}
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:?DASHBOARD_TOKEN manquant dans .env}
       DB_PATH: /home/node/stats.db
+      WEB_DIR: /web
     volumes:
       - ./api:/app:ro
+      - ./web:/web:ro
       - db:/home/node             # dossier existant de l'image : le volume hérite des droits de l'utilisateur node
-    restart: unless-stopped
-
-  # Front : tableau de bord statique + renvoi de /batch et /api vers le back.
-  # Seul point d'entrée : le reverse proxy du serveur (HTTPS, domaine) pointe ici, l'API n'est pas exposée.
-  web:
-    image: caddy:2-alpine
     ports:
       # Proxy installé sur la machine : http://127.0.0.1:PORT.
-      # Proxy dans Docker (Traefik, Nginx Proxy Manager...) : retirer ce bloc, brancher "web" sur le réseau
-      # du proxy et viser http://web:80.
-      - "127.0.0.1:${PORT:-8080}:80"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./web:/srv:ro
-    depends_on:
-      - api
+      # Proxy dans Docker (Nginx Proxy Manager, Traefik...) : retirer ce bloc, brancher "stats" sur le réseau
+      # du proxy et viser http://<nom du conteneur>:8080.
+      - "127.0.0.1:${PORT:-8080}:8080"
     restart: unless-stopped
 
 volumes:
