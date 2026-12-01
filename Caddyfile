@@ -1,8 +1,9 @@
-# Front (fichiers statiques) + proxy vers l'API. HTTPS automatique (Let's Encrypt) si DOMAIN est un nom de domaine.
-{$DOMAIN:localhost} {
+# Front (fichiers statiques) + renvoi de /batch et /api vers l'API, en HTTP simple.
+# Le HTTPS et le nom de domaine sont gérés par le reverse proxy du serveur, placé devant.
+:80 {
 	encode zstd gzip
 
-	# Lots envoyés par le jeu
+	# Lots envoyés par les jeux
 	handle /batch* {
 		reverse_proxy api:8080
 	}

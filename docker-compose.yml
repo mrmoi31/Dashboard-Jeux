@@ -14,22 +14,21 @@ services:
       - db:/home/node             # dossier existant de l'image : le volume hérite des droits de l'utilisateur node
     restart: unless-stopped
 
-  # Front : tableau de bord statique + HTTPS + proxy /batch et /api vers le back
+  # Front : tableau de bord statique + renvoi de /batch et /api vers le back.
+  # Seul point d'entrée : le reverse proxy du serveur (HTTPS, domaine) pointe ici, l'API n'est pas exposée.
   web:
     image: caddy:2-alpine
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
     ports:
-      - "80:80"
-      - "443:443"
+      # Proxy installé sur la machine : http://127.0.0.1:PORT.
+      # Proxy dans Docker (Traefik, Nginx Proxy Manager...) : retirer ce bloc, brancher "web" sur le réseau
+      # du proxy et viser http://web:80.
+      - "127.0.0.1:${PORT:-8080}:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv:ro
-      - caddy:/data               # certificats HTTPS
     depends_on:
       - api
     restart: unless-stopped
 
 volumes:
   db:
-  caddy:
