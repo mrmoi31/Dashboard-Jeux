@@ -1,0 +1,35 @@
+# Statistiques des jeux : docker compose up -d (après avoir rempli .env, voir .env.example)
+services:
+  # Back : reçoit les lots des jeux, stocke dans SQLite, sert les statistiques. Aucune dépendance npm.
+  api:
+    image: node:24-alpine
+    command: ["node", "/app/server.mjs"]
+    user: node
+    environment:
+      INGEST_KEYS: ${INGEST_KEYS:?INGEST_KEYS manquant dans .env}
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:?DASHBOARD_TOKEN manquant dans .env}
+      DB_PATH: /home/node/stats.db
+    volumes:
+      - ./api:/app:ro
+      - db:/home/node             # dossier existant de l'image : le volume hérite des droits de l'utilisateur node
+    restart: unless-stopped
+
+  # Front : tableau de bord statique + HTTPS + proxy /batch et /api vers le back
+  web:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv:ro
+      - caddy:/data               # certificats HTTPS
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  db:
+  caddy:

@@ -1,0 +1,21 @@
+# Front (fichiers statiques) + proxy vers l'API. HTTPS automatique (Let's Encrypt) si DOMAIN est un nom de domaine.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Lots envoyés par le jeu
+	handle /batch* {
+		reverse_proxy api:8080
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'"
+		file_server
+	}
+}
